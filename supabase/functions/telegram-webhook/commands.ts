@@ -1,4 +1,5 @@
 import { parseIndonesianSchedule } from "../_shared/schedule-parser.ts";
+import { formatRecurrenceLabel } from "../_shared/reminder-format.ts";
 
 const commandKeyboard = {
   keyboard: [
@@ -837,7 +838,7 @@ async function listReminders(
       cancelled: "🚫 Dibatalkan",
       disabled: "⛔ Nonaktif",
     };
-    return `${index + 1}. ${priority} ${reminder.title}\n   📅 ${displayDate(scheduledAt, reminder.timezone ?? timezone)} · ${localTime(scheduledAt, reminder.timezone ?? timezone)}\n   🏷 ${reminder.category}\n   ${statusLabel[String(reminder.status)] ?? "⚪ Tidak diketahui"}`;
+    return `${index + 1}. ${priority} ${reminder.title}\n   📅 Berikutnya: ${displayDate(scheduledAt, reminder.timezone ?? timezone)} · ${localTime(scheduledAt, reminder.timezone ?? timezone)}\n   ${formatRecurrenceLabel(reminder)}\n   🏷 ${reminder.category}\n   ${statusLabel[String(reminder.status)] ?? "⚪ Tidak diketahui"}`;
   });
   await sendMessage(
     botToken,
