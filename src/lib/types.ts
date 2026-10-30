@@ -5,7 +5,7 @@ export type ReminderStatus =
   | "cancelled"
   | "disabled";
 export type Priority = "low" | "medium" | "high";
-export type ScheduleType = "one_time" | "daily" | "weekly" | "monthly";
+export type ScheduleType = "one_time" | "daily" | "weekly" | "monthly" | "yearly";
 
 export type Reminder = {
   id: string;

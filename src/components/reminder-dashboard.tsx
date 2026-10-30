@@ -606,7 +606,14 @@ export function ReminderDashboard({ section }: { section: Section }) {
             }
           : draft.schedule === "monthly"
             ? { frequency: "monthly", day: draft.day, time: draft.time }
-            : { frequency: "daily", time: draft.time };
+            : draft.schedule === "yearly"
+              ? {
+                  frequency: "yearly",
+                  month: Number(draft.date.slice(5, 7)),
+                  day: Number(draft.date.slice(8, 10)),
+                  time: draft.time,
+                }
+              : { frequency: "daily", time: draft.time };
     const values = {
       title: draft.title.trim(),
       message: draft.message.trim() || null,
@@ -988,7 +995,7 @@ export function ReminderDashboard({ section }: { section: Section }) {
             message: item.message ? String(item.message).slice(0, 1000) : null,
             category: String(item.category ?? "Personal").slice(0, 40),
             priority: ["low", "medium", "high"].includes(item.priority) ? item.priority : "medium",
-            schedule_type: ["one_time", "daily", "weekly", "monthly"].includes(item.schedule_type) ? item.schedule_type : "one_time",
+            schedule_type: ["one_time", "daily", "weekly", "monthly", "yearly"].includes(item.schedule_type) ? item.schedule_type : "one_time",
             timezone: String(item.timezone ?? timezone),
             start_at: String(item.start_at),
             end_at: item.end_at ? String(item.end_at) : null,
@@ -2633,6 +2640,7 @@ function ReminderDialog({
               <option value="daily">Every day</option>
               <option value="weekly">Every week</option>
               <option value="monthly">Every month</option>
+              <option value="yearly">Every year</option>
             </select>
           </label>
           {draft.schedule === "weekly" && (
@@ -2650,7 +2658,7 @@ function ReminderDialog({
                     update("days", alreadySelected ? [] : weekdays);
                   }}
                 >
-                  Weekdays · Mon–Fri
+                  Weekdays
                 </button>
               </div>
               {pickerDayLabels.map((label, index) => {

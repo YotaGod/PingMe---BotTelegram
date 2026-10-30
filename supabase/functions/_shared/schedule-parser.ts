@@ -10,6 +10,21 @@ const weekdayIndexes: Record<string, number> = {
   sabtu: 6,
 };
 
+const monthIndexes: Record<string, number> = {
+  januari: 1,
+  februari: 2,
+  maret: 3,
+  april: 4,
+  mei: 5,
+  juni: 6,
+  juli: 7,
+  agustus: 8,
+  september: 9,
+  oktober: 10,
+  november: 11,
+  desember: 12,
+};
+
 function getZonedParts(value: Date, timezone: string) {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: timezone,
@@ -100,11 +115,10 @@ export function parseIndonesianSchedule(
   }
 
   const isoDate = /\b(\d{4})-(\d{1,2})-(\d{1,2})\b/.exec(text);
-  const timeText = isoDate ? text.replace(isoDate[0], " ") : text;
-  const timeMatch =
-    /(?:jam\s*)?(\d{1,2})(?::(\d{2}))?\s*(pagi|siang|sore|malam)?/.exec(
-      timeText,
-    );
+  const monthDate = /\b(?:tanggal\s*)?(\d{1,2})\s+(januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember)(?:\s+(\d{4}))?\b/.exec(text);
+  const monthDayOnly = /\bsetiap\s+tanggal\s+(\d{1,2})\b/.exec(text);
+  const timeMatch = /\b(?:jam|pukul)\s*(\d{1,2})(?::(\d{2}))?\s*(pagi|siang|sore|malam)?/.exec(text)
+    ?? /\b(\d{1,2}):(\d{2})\s*(pagi|siang|sore|malam)?/.exec(text);
   if (!timeMatch) return null;
   let hour = Number(timeMatch[1]);
   const minute = Number(timeMatch[2] ?? 0);
@@ -126,6 +140,50 @@ export function parseIndonesianSchedule(
     candidateDate.setUTCFullYear(Number(isoDate[1]));
     candidateDate.setUTCMonth(Number(isoDate[2]) - 1);
     candidateDate.setUTCDate(Number(isoDate[3]));
+  } else if (monthDate) {
+    const month = monthIndexes[monthDate[2]];
+    const explicitYear = monthDate[3] ? Number(monthDate[3]) : null;
+    if (!month || Number(monthDate[1]) < 1 || Number(monthDate[1]) > 31)
+      return null;
+    candidateDate.setUTCDate(1);
+    candidateDate.setUTCMonth(month - 1);
+    candidateDate.setUTCDate(Number(monthDate[1]));
+    if (explicitYear !== null) {
+      candidateDate.setUTCFullYear(explicitYear);
+    } else {
+      for (let yearOffset = 0; yearOffset <= 8; yearOffset += 1) {
+        const possible = fromZonedDateTime(
+          nowParts.year + yearOffset,
+          month,
+          Number(monthDate[1]),
+          hour,
+          minute,
+          timezone,
+        );
+        if (possible && possible > now) return possible;
+      }
+      return null;
+    }
+  } else if (monthDayOnly) {
+    const day = Number(monthDayOnly[1]);
+    if (day < 1 || day > 31) return null;
+    for (let offset = 0; offset < 13; offset += 1) {
+      const monthCandidate = new Date(candidateDate);
+      monthCandidate.setUTCDate(1);
+      monthCandidate.setUTCMonth(monthCandidate.getUTCMonth() + offset);
+      const possible = fromZonedDateTime(
+        monthCandidate.getUTCFullYear(),
+        monthCandidate.getUTCMonth() + 1,
+        day,
+        hour,
+        minute,
+        timezone,
+      );
+      if (possible && possible > now) {
+        return possible;
+      }
+    }
+    return null;
   } else if (/\blusa\b/.test(text)) {
     candidateDate.setUTCDate(candidateDate.getUTCDate() + 2);
   } else if (/\bbesok\b/.test(text)) {

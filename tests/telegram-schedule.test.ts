@@ -47,3 +47,30 @@ test("rejects ambiguous text rather than guessing", () => {
     null,
   );
 });
+
+test("parses an Indonesian month date to the nearest future year", () => {
+  const result = parseIndonesianSchedule(
+    "17 Juni jam 08:00 ulang tahun ibu",
+    "Asia/Jakarta",
+    new Date("2026-10-01T10:03:00.000Z"),
+  );
+  assert.equal(result?.toISOString(), "2027-06-17T01:00:00.000Z");
+});
+
+test("parses a far future calendar date with a title after the time", () => {
+  const result = parseIndonesianSchedule(
+    "7 Desember jam 9 pagi ada rapat",
+    "Asia/Jakarta",
+    new Date("2026-10-30T10:03:00.000Z"),
+  );
+  assert.equal(result?.toISOString(), "2026-12-07T02:00:00.000Z");
+});
+
+test("parses a monthly calendar date phrase", () => {
+  const result = parseIndonesianSchedule(
+    "setiap tanggal 10 jam 08:00 bayar listrik",
+    "Asia/Jakarta",
+    new Date("2026-10-30T10:03:00.000Z"),
+  );
+  assert.equal(result?.toISOString(), "2026-11-10T01:00:00.000Z");
+});

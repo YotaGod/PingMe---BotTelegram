@@ -40,6 +40,10 @@ const repeats = [
     { text: "Weekdays", callback_data: "wizard|repeat|weekdays" },
     { text: "Setiap minggu", callback_data: "wizard|repeat|weekly" },
   ],
+  [
+    { text: "Setiap bulan", callback_data: "wizard|repeat|monthly" },
+    { text: "Setiap tahun", callback_data: "wizard|repeat|yearly" },
+  ],
   [{ text: "Batal", callback_data: "wizard|cancel" }],
 ];
 
@@ -63,7 +67,7 @@ type WizardDraft = {
   timezone?: string;
   category?: string;
   priority?: "low" | "medium" | "high";
-  repeat?: "once" | "daily" | "weekdays" | "weekly";
+  repeat?: "once" | "daily" | "weekdays" | "weekly" | "monthly" | "yearly";
 };
 type WizardState = {
   telegram_user_id: string;
@@ -125,6 +129,14 @@ function localTime(value: string, timezone: string) {
     minute: "2-digit",
     hourCycle: "h23",
   }).format(new Date(value));
+}
+
+function scheduleNote(input: string) {
+  const match = /\b(?:jam|pukul)\s*\d{1,2}(?::\d{2})?\s*(?:pagi|siang|sore|malam)?\s*(.*)$/i.exec(input.trim());
+  const note = match?.[1]
+    ?.replace(/^(?:ada|untuk|yaitu)\s+/i, "")
+    .trim();
+  return note ? note.slice(0, 1000) : null;
 }
 
 function displayDate(value: string, timezone: string) {
@@ -205,6 +217,34 @@ function formatRecurrence(draft: WizardDraft) {
         },
       };
     }
+    case "monthly":
+      return {
+        schedule_type: "monthly",
+        recurrence_rule: {
+          frequency: "monthly",
+          day: Number(new Intl.DateTimeFormat("en-US", {
+            timeZone: draft.timezone,
+            day: "numeric",
+          }).format(new Date(draft.start_at!))),
+          time: localTime(draft.start_at!, draft.timezone!),
+        },
+      };
+    case "yearly":
+      return {
+        schedule_type: "yearly",
+        recurrence_rule: {
+          frequency: "yearly",
+          month: Number(new Intl.DateTimeFormat("en-US", {
+            timeZone: draft.timezone,
+            month: "numeric",
+          }).format(new Date(draft.start_at!))),
+          day: Number(new Intl.DateTimeFormat("en-US", {
+            timeZone: draft.timezone,
+            day: "numeric",
+          }).format(new Date(draft.start_at!))),
+          time: localTime(draft.start_at!, draft.timezone!),
+        },
+      };
     default:
       return { schedule_type: "one_time", recurrence_rule: null };
   }
@@ -303,6 +343,10 @@ async function startEditReminder(
       ? "once"
       : frequency === "daily"
         ? "daily"
+        : frequency === "monthly"
+          ? "monthly"
+          : frequency === "yearly"
+            ? "yearly"
         : Array.isArray(reminder.recurrence_rule?.days) &&
             reminder.recurrence_rule.days.length === 5
           ? "weekdays"
@@ -367,7 +411,7 @@ async function handleConversationText(
     await sendMessage(
       botToken,
       state.chat_id,
-      "⏰ Kapan reminder ini harus dikirim?\n\nKetik waktu seperti:\n• besok jam 08:00\n• Jumat jam 19:00\n• 30 menit lagi\n\nAtau pilih salah satu tombol waktu cepat di bawah.",
+      "⏰ Kapan reminder ini harus dikirim?\n\nSebutkan tanggal dan jam secara jelas. Contoh:\n• 7 Desember jam 9 pagi ada rapat\n• 17 Juni pukul 08:00 ulang tahun ibu\n• setiap Senin jam 7 pagi buang sampah\n• setiap tanggal 10 jam 08:00 bayar listrik\n\nKetik /cancel untuk membatalkan, atau pilih waktu cepat di bawah.",
       {
         inline_keyboard: [
           [
@@ -399,6 +443,10 @@ async function handleConversationText(
     return;
   }
   state.draft.start_at = schedule.toISOString();
+  if (!state.draft.message) {
+    const note = scheduleNote(text);
+    if (note) state.draft.message = note;
+  }
   await saveConversation(db, state);
   await promptCategory(botToken, state.chat_id, state.draft);
 }
@@ -492,7 +540,7 @@ async function advanceWizard(
   }
 
   if (action === "repeat") {
-    if (!["once", "daily", "weekdays", "weekly"].includes(value)) {
+    if (!["once", "daily", "weekdays", "weekly", "monthly", "yearly"].includes(value)) {
       await answerCallback(
         botToken,
         callback,
@@ -511,6 +559,10 @@ async function advanceWizard(
           ? "Setiap hari"
           : value === "weekdays"
             ? "Senin–Jumat"
+            : value === "monthly"
+              ? "Setiap bulan"
+              : value === "yearly"
+                ? "Setiap tahun"
             : "Setiap minggu";
     const message = [
       "✅ Periksa reminder sebelum disimpan:",

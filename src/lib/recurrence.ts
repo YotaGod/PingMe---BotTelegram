@@ -1,7 +1,7 @@
 import { formatInTimeZone, fromZonedTime } from "./timezone.ts";
 
 type RecurrenceReminder = {
-  schedule_type: "one_time" | "daily" | "weekly" | "monthly";
+  schedule_type: "one_time" | "daily" | "weekly" | "monthly" | "yearly";
   start_at: string;
   end_at?: string | null;
   timezone: string;
@@ -37,7 +37,8 @@ export function getNextOccurrence(
     : [];
   const monthDay = Number(rule.day);
 
-  for (let offset = 0; offset <= 370; offset += 1) {
+  const searchDays = reminder.schedule_type === "yearly" ? 1461 : 370;
+  for (let offset = 0; offset <= searchDays; offset += 1) {
     const candidateDay = new Date(firstLocalDay);
     candidateDay.setUTCDate(candidateDay.getUTCDate() + offset);
     if (
@@ -51,6 +52,17 @@ export function getNextOccurrence(
         monthDay < 1 ||
         monthDay > 31 ||
         candidateDay.getUTCDate() !== monthDay)
+    )
+      continue;
+    if (
+      reminder.schedule_type === "yearly" &&
+      (!Number.isInteger(Number(rule.month)) ||
+        Number(rule.month) < 1 ||
+        Number(rule.month) > 12 ||
+        Number(rule.day) < 1 ||
+        Number(rule.day) > 31 ||
+        candidateDay.getUTCMonth() + 1 !== Number(rule.month) ||
+        candidateDay.getUTCDate() !== Number(rule.day))
     )
       continue;
 
