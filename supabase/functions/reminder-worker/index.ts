@@ -264,17 +264,30 @@ Deno.serve(async (request) => {
           sent_at: new Date().toISOString(),
         })
         .eq("id", log?.id);
-      await db
-        .from("reminder_occurrences")
-        .update({
-          status: "sent",
-          sent_at: new Date().toISOString(),
-          claimed_at: null,
-          snoozed_until: null,
-          last_error: null,
-        })
-        .eq("id", occurrence.id)
-        .eq("status", "processing");
+      const { error: completeError } = await db.rpc(
+        "complete_occurrence_delivery",
+        { p_occurrence_id: occurrence.id },
+      );
+      if (completeError) {
+        console.error(
+          JSON.stringify({
+            event: "complete_occurrence_delivery_failed",
+            occurrence_id: occurrence.id,
+            message: completeError.message,
+          }),
+        );
+        await db
+          .from("reminder_occurrences")
+          .update({
+            status: "sent",
+            sent_at: new Date().toISOString(),
+            claimed_at: null,
+            snoozed_until: null,
+            last_error: null,
+          })
+          .eq("id", occurrence.id)
+          .eq("status", "processing");
+      }
       console.log(
         JSON.stringify({
           event: "notification_sent",
